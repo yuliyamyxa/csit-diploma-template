@@ -3,11 +3,40 @@
 // Title slide
 #let slide-meta = state("slide-meta", (title: none, author: none))
 #let title-slide(
+  // extra: none,
+  title: none,
+  subtitle: none,
+  author: none,
+  group: none,
+  supervisor: none,
+  consultant: none,
+  event: none,
+  date: none,
+  institution: none,
   extra: none,
   ..args,
 ) = touying-slide-wrapper(self => {
-  let info = self.info + args.named()
+  // let info = self.info + args.named()
+  let passed = (
+    title: title,
+    subtitle: subtitle,
+    author: author,
+    group: group,
+    supervisor: supervisor,
+    consultant: consultant,
+    event: event,
+    date: date,
+    institution: institution,
+  )
+  // Оставляем только те, что явно передали (не none)
+  let overrides = (:)
+  for (k, v) in passed {
+    if v != none {
+      overrides.insert(k, v)
+    }
+  }
 
+  let info = passed + self.info + overrides
   let body = {
     place(
       left,
@@ -82,8 +111,8 @@
             "Консультант: " + info.consultant,
           )
         }
+        v(0.1em)
         if info.event != none {
-          linebreak()
           text(
             fill: self.colors.neutral-lightest,
             size: 0.9em,
@@ -118,11 +147,29 @@
   )
   touying-slide(self: self, body)
 })
-
+#let fit-text(body, max-size: 1em, min-size: 0.55em, step: 0.05em) = {
+  layout(avail => {
+    let s = max-size
+    while s > min-size {
+      let measured = measure(
+        width: avail.width,
+        text(size: s, body),
+      )
+      if measured.height <= avail.height {
+        break
+      }
+      s -= step
+    }
+    text(size: s, body)
+  })
+}
 #let slide(
   config: (:),
   repeat: auto,
-  setting: body => body,
+  setting: body => {
+    v(20pt)
+    body
+  },
   composer: auto,
   ..bodies,
 ) = touying-slide-wrapper(self => {
@@ -138,7 +185,7 @@
       text(
         fill: self.colors.primary,
         weight: "bold",
-        size: 1.3em,
+        size: 1.5em,
         utils.call-or-display(self, self.store.header),
       ),
     )
@@ -150,7 +197,7 @@
     v(40pt)
     place(
       top + right,
-      dx: -0.8em,
+      dx: -0.5em,
       dy: -400pt,
       align(
         center + horizon,
@@ -260,7 +307,7 @@
 
 #let dozen-theme(
   aspect-ratio: "16-9",
-  header: utils.display-current-heading(level: 2),
+  header: text(size: 30pt, weight: "bold", utils.display-current-heading(level: 2)),
   ..args,
   body,
 ) = {
@@ -274,13 +321,12 @@
         right: 80pt,
       ),
     ),
-
     config-common(
       slide-fn: slide,
     ),
     config-methods(
       init: (self: none, body) => {
-        let defaultFontSize = 20pt
+        let defaultFontSize = 24pt
 
         set strong(delta: 0)
 
@@ -327,6 +373,7 @@
             ),
           ),
         )
+
         body
       },
     ),
@@ -346,12 +393,12 @@
     ),
     ..args,
   )
-
   body
 }
 
 
 #let relevance-slide(
+  textSize: 20pt,
   cells: (),
 ) = {
   let headers = ([Проблема], [Следствие], [Узкое место])
@@ -362,7 +409,13 @@
       weight: "bold",
       size: 1.25em,
     )
-    show table.cell.where(y: 0): set align(center + horizon)
+    //show table.cell.where(y: 0): set align(center + horizon)
+    show table.cell: c => {
+      if c.y > 0 {
+        return text(textSize, c)
+      }
+      c
+    }
     align(
       table(
         columns: (1fr, 1fr, 1fr),
@@ -385,6 +438,7 @@
 #let object-subject-slide(
   object: "",
   subject: "",
+  textSize: 20pt,
 ) = {
   let body = touying-fn-wrapper((self: none) => {
     show table.cell.where(y: 0): set text(
@@ -392,87 +446,136 @@
       weight: "bold",
       size: 1.25em,
     )
+    show table.cell: c => {
+      if c.y > 0 {
+        return text(textSize, c)
+      }
+      c
+    }
     table(
       align: center,
       inset: 15pt,
       stroke: none,
       columns: (1fr, 1fr),
-      [Объект исследования], [Предмет исследования],
-      [object], [subject],
+      [Объект исследования],
+      [Предмет исследования],
+      [#object],
+      table.vline(start: 0, stroke: (paint: self.colors.primary, thickness: 2pt, dash: (20pt, 20pt))),
+      [#subject],
     )
   })
   slide(body)
 }
 
+// 1. Функция автоподбора размера текста
+#let fit-text(body, max-size: 0.95em, min-size: 0.55em, step: 0.05em) = {
+  layout(avail => {
+    let s = max-size
+    while s > min-size {
+      let measured = measure(
+        width: avail.width,
+        text(size: s, body),
+      )
+      if measured.height <= avail.height {
+        break
+      }
+      s -= step
+    }
+    text(size: s, body)
+  })
+}
 
-
-// Вспомогательная функция для одной строки (синий блок + длинная стрелка)
-#let task-row(num-label, content, primary-color: rgb("#0a58ca"), arrow-color: rgb("#d8dce8")) = {
-  // Ширина наконечника стрелки
-  let tip-width = 1.2em
+// 2. Блок-стрелка для одной задачи (принимает self напрямую, без touying-fn-wrapper)
+#let task-row(self, label, body, height: 48pt) = {
+  let tip = 14pt
 
   grid(
-    columns: (7.5em, 1fr),
-    column-gutter: 0.4em,
-    align: horizon,
-
-    // 1. Левый синий скругленный блок
-    box(
+    columns: (135pt, 1fr),
+    column-gutter: 8pt,
+    block(
       width: 100%,
-      height: 3.2em,
-      fill: primary-color,
-      radius: 0.45em,
-      align(center + horizon, text(fill: white, size: 0.95em, num-label)),
+      height: height,
+      fill: self.colors.primary,
+      inset: 8pt,
+      align(
+        center + horizon,
+        text(
+          fill: self.colors.neutral-lightest,
+          weight: "bold",
+          size: 0.9em,
+          label,
+        ),
+      ),
     ),
-
-    // 2. Правая фоновая стрелка с наложенным текстом
-    layout(size => {
-      let w = size.width
-      let h = 3.2em
-      let shaft-h = 2.4em // высота «тела» стрелки (меньше высоты наконечника)
-      let indent = (h - shaft-h) / 2
-
-      block(width: w, height: h)[
-        // Рисуем фигуру стрелки через полигон
-        #place(top + left, polygon(
-          fill: arrow-color,
-          (0pt, indent),
-          (w - tip-width, indent),
-          (w - tip-width, 0pt),
-          (w, h / 2),
-          (w - tip-width, h),
-          (w - tip-width, h - indent),
-          (0pt, h - indent),
-        ))
-        // Размещаем текст внутри стрелки
-        #place(horizon + left, pad(left: 1em, right: tip-width + 0.5em, content))
-      ]
+    layout(avail => {
+      let w = avail.width
+      let h = height
+      box(
+        width: w,
+        height: h,
+        {
+          place(
+            top + left,
+            polygon(
+              fill: self.colors.neutral-light,
+              (0pt, 0pt),
+              (w - tip, 0pt),
+              (w, h / 2),
+              (w - tip, h),
+              (0pt, h),
+            ),
+          )
+          block(
+            width: w - tip - 16pt,
+            height: h,
+            inset: (left: 14pt, right: 4pt, y: 6pt),
+            align(
+              left + horizon,
+              fit-text(body),
+            ),
+          )
+        },
+      )
     }),
   )
 }
 
+// 3. Слайд с целью и списком задач
 #let goal-slide(
+  config: (:),
   goal: "",
   tasks: (),
 ) = {
   let body = touying-fn-wrapper((self: none) => {
-    align(center)[
-      #text(size: 1.25em)[
-        #text(weight: "bold", fill: self.colors.secondary)[Цель:] #goal
-      ]
-    ]
-    stack(
-      dir: ttb,
-      spacing: 0.65em,
-      ..tasks
-        .enumerate()
-        .map(((i, item)) => {
-          let label = if i == tasks.len() - 1 and item == [...] { [...] } else { [#(i + 1) задача] }
-          let body = if item == [...] { [] } else { item }
-          task-row(label, body)
-        }),
+    block(
+      width: 100%,
+      align(
+        center,
+        text(size: 1.1em, weight: "bold", fill: self.colors.secondary)[Цель: ] + goal,
+      ),
     )
+
+    if tasks.len() > 0 {
+      layout(avail => {
+        let gap = 0.65em.to-absolute()
+        let count = tasks.len()
+        let raw-h = (avail.height - gap * (count - 1)) / count
+        let row-h = calc.min(raw-h, 60pt)
+
+        stack(
+          dir: ttb,
+          spacing: gap,
+          ..tasks
+            .enumerate()
+            .map(((i, item)) => {
+              let label = if i == count - 1 and item == [...] { [...] } else { [#(i + 1) задача] }
+              let task-body = if item == [...] { [] } else { item }
+              task-row(self, label, task-body, height: row-h)
+            }),
+        )
+      })
+    }
   })
 
-  slide(body)
+  slide(config: config, body)
 }
