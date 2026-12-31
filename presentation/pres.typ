@@ -315,7 +315,7 @@
     config-page(
       paper: "presentation-" + aspect-ratio,
       margin: (
-        top: 60pt,
+        top: 40pt,
         bottom: 25pt,
         left: 25pt,
         right: 80pt,
@@ -490,8 +490,8 @@
   let tip = 14pt
 
   grid(
-    columns: (135pt, 1fr),
-    column-gutter: 8pt,
+    columns: (110pt, 1fr),
+    column-gutter: 5pt,
     block(
       width: 100%,
       height: height,
@@ -502,7 +502,7 @@
         text(
           fill: self.colors.neutral-lightest,
           weight: "bold",
-          size: 0.9em,
+          size: 0.8em,
           label,
         ),
       ),
@@ -575,6 +575,59 @@
         )
       })
     }
+  })
+
+  slide(config: config, body)
+}
+
+#let tools-slide(
+  config: (:),
+  headers: (),
+  textSz: 20pt,
+  ..cells,
+) = {
+  let body = touying-fn-wrapper((self: none) => {
+    // Количество столбцов определяется автоматически по числу заголовков
+    let cols-count = if headers.len() > 0 { headers.len() } else { 1 }
+    let line-style = 1pt + self.colors.tertiary
+
+    // Стиль первой строки (заголовков)
+    show table.cell.where(y: 0): set align(center + horizon)
+    show table.cell.where(y: 0): set text(
+      fill: self.colors.neutral-lightest,
+      weight: "bold",
+    )
+    show table.cell: it => {
+      if it.x >= 1 and it.y >= 1 {
+        set text(size: textSz)
+        it
+      } else {
+        it
+      }
+    }
+    set table(
+      fill: (_, y) => if calc.odd(y) { self.colors.neutral-light } else if y == 0 { self.colors.primary },
+      stroke: 1pt + self.colors.primary,
+    )
+    block(
+      width: 100%,
+      inset: (bottom: 40pt),
+      align(
+        center + horizon,
+        table(
+          columns: (auto, 1fr),
+          //* cols-count,
+          rows: (auto, ..(1fr,) * calc.max(1, int(cells.pos().len() / cols-count))),
+          inset: 12pt,
+          stroke: 0.5pt,
+          align: left + top,
+          table.header(..headers),
+          // Вертикальные разделители между всеми столбцами, начиная со 2-й строки
+          // ..range(1, cols-count).map(x => table.vline(x: x, start: 1, stroke: line-style)),
+          ..cells.pos(),
+        ),
+      ),
+    )
   })
 
   slide(config: config, body)
